@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk emoji to me 🌿 — how the skill works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1c2230; --paper: #f6f3ec; --card: #fffdf8;
+    --orange: #e8833a; --orange-tint: #fbe3cf;
+    --blue: #3a6ea5; --blue-tint: #dfeaf5; --mono: #2c5a8a; --chip-line: #e2dccf;
+    --sans: 'Space Grotesk', Arial, sans-serif;
+    --code: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0d1017; overflow: hidden; font-family: var(--sans); }
+  #stage { position: absolute; width: 1920px; height: 1080px; transform-origin: 0 0; }
+
+  /* ---------- slides ---------- */
+  .slide { position: absolute; inset: 0; display: none; flex-direction: column; gap: 40px;
+           padding: 128px; background: var(--paper); color: var(--ink); overflow: hidden; }
+  .slide.active { display: flex; }
+  .slide.dark { background: var(--ink); color: var(--paper); align-items: center; justify-content: center; }
+  .slide.accent { background: var(--orange); }
+  .slide > aside { display: none; }            /* speaker notes */
+
+  .title { font-size: 64px; font-weight: 700; line-height: 1.1; }
+  .hero { font-size: 200px; line-height: 1.1; text-align: center; }
+  .big-title { font-size: 88px; font-weight: 700; line-height: 1.1; text-align: center; }
+  .tag { font-family: var(--code); font-size: 32px; color: var(--orange); text-align: center; }
+  .center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 64px; }
+
+  /* ---------- boxes ---------- */
+  .box { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center;
+         justify-content: center; gap: 8px; width: 340px; padding: 24px 16px; min-height: 200px;
+         background: var(--card); border: 3px solid var(--ink); border-radius: 20px; color: var(--ink); }
+  .box.hot  { background: var(--orange-tint); border-color: var(--orange); }
+  .box.good { background: var(--blue-tint);   border-color: var(--blue); }
+  .box .e { font-size: 64px; line-height: 1.1; text-align: center; }
+  .box .l { font-size: 28px; font-weight: 600; line-height: 1.2; text-align: center; }
+  .box .m { font-family: var(--code); font-size: 24px; color: var(--mono); text-align: center; }
+  .box.wide { width: 420px; }
+
+  /* ---------- chain rows (flow layout) ---------- */
+  .lanes { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 64px; }
+  .flow  { display: flex; align-items: center; justify-content: center; gap: 16px; }
+  .arrow { position: relative; width: 64px; height: 4px; background: var(--ink); flex: none; margin-right: 12px; }
+  .arrow::after { content: ""; position: absolute; right: -14px; top: -8px;
+                  border-left: 16px solid var(--ink); border-top: 10px solid transparent; border-bottom: 10px solid transparent; }
+
+  /* ---------- wired diagrams: place boxes on the grid, list links, arrows draw themselves ----------
+     <div class="diagram" style="--cols:4" data-links="a>c, b>c, c>d, c>e">
+       <div class="box" data-id="a" style="grid-column:1;grid-row:1">…</div>
+     a>b  arrow a→b     a<>b  arrow both ways     a-b  plain line
+     Lines leave/enter at edge midpoints and turn in the middle of the gutter. */
+  .diagram { position: relative; flex: 1; display: grid; grid-template-columns: repeat(var(--cols, 4), 1fr);
+             column-gap: 128px; row-gap: 56px; align-items: center; align-content: center; }
+  .diagram .box { width: 100%; justify-self: stretch; }
+  .diagram > svg.wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 0; }
+
+  /* ---------- numbers, chips, cards ---------- */
+  .stats { display: flex; gap: 32px; }
+  .stat { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; background: var(--card);
+          border: 2px solid var(--chip-line); border-radius: 24px; padding: 32px 24px; }
+  .stat .e { font-size: 72px; line-height: 1.1; }
+  .stat .n { font-size: 96px; font-weight: 700; line-height: 1.1; }
+  .stat .l { font-size: 28px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 24px; }
+  .chip { background: var(--card); border: 2px solid var(--chip-line); border-radius: 40px; padding: 12px 28px;
+          font-size: 32px; font-weight: 600; color: var(--ink); }
+  .versus { display: flex; align-items: center; justify-content: center; gap: 56px; }
+  .vcard { display: flex; flex-direction: column; align-items: center; gap: 12px; background: var(--paper);
+           border-radius: 28px; padding: 32px 56px; }
+  .vcard .e { font-size: 96px; line-height: 1.1; }
+  .vcard .v { font-family: var(--code); font-size: 64px; font-weight: 700; }
+  .vcard .l { font-size: 28px; font-weight: 600; }
+  .vs { font-size: 96px; }
+
+  /* ---------- chrome ---------- */
+  #counter { position: fixed; right: 16px; bottom: 12px; font: 14px var(--code); color: #8a93a6; z-index: 5; }
+  #notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 30vh; overflow: auto; z-index: 4;
+           background: rgba(13,16,23,.94); color: #e9edf5; font: 18px/1.5 var(--sans); padding: 16px 24px 36px; display: none; }
+  #notes.show { display: block; }
+  @media print {
+    html, body { overflow: visible; background: none; }
+    #stage { position: static; transform: none !important; }
+    .slide { display: flex !important; position: relative; page-break-after: always; }
+    #counter, #notes { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- ===== SLIDES ===== -->
+
+<section class="slide dark">
+  <p class="hero">🗣️😎🧑‍🏫</p>
+  <h1 class="big-title">Talk emoji to me</h1>
+  <p style="font-size:96px;line-height:1.2">🔀 ➡️ 🖼️</p>
+  <p class="tag">skill: branch-explainer-deck</p>
+  <aside>This deck explains the branch-explainer-deck skill, made in the style the skill produces. Press N to toggle these notes, the arrow keys to move, and F for fullscreen. Every slide is a picture, and the explanation lives here in the notes.</aside>
+</section>
+
+<section class="slide">
+  <h2 class="title">😩 Big diffs are hard to share</h2>
+  <div class="lanes">
+    <div class="flow" style="gap:8px">
+      <div class="box"><p class="e">🌿</p><p class="l">A big branch</p></div><span class="arrow"></span>
+      <div class="box"><p class="e">📜📜📜</p><p class="l">Wall of diff</p></div><span class="arrow"></span>
+      <div class="box"><p class="e">😵‍💫</p><p class="l">Eyes glaze over</p></div><span class="arrow"></span>
+      <div class="box hot"><p class="e">🤷</p><p class="l">No shared picture</p></div>
+    </div>
+  </div>
+  <aside>When a teammate opens a large pull request, the diff tells you what changed line by line, but not the story. Reviewers skim, QA guesses, and the team never builds the same mental model. The skill's job is to give everyone one shared picture of the change.</aside>
+</section>
+
+<section class="slide">
+  <h2 class="title">💡 Pictures up, words down</h2>
+  <div class="lanes">
+    <div class="flow">
+      <div class="box"><p class="e">🖼️</p><p class="l">Slide</p></div><span class="arrow"></span>
+      <div class="box"><p class="e">😀➡️😎</p><p class="l">Emoji flowchart</p></div><span class="arrow"></span>
+      <div class="box good"><p class="e">👀</p><p class="l">Get it at a glance</p><p class="m">1–4 words</p></div>
+    </div>
+    <div class="flow">
+      <div class="box"><p class="e">🗣️</p><p class="l">Speaker notes</p></div><span class="arrow"></span>
+      <div class="box"><p class="e">🧠</p><p class="l">Real explanation</p></div><span class="arrow"></span>
+      <div class="box good"><p class="e">🎤</p><p class="l">Presenter knows what to say</p><p class="m">2–5 sentences</p></div>
+    </div>
+  </div>
+  <aside>The core idea is a split. The slide is only emoji boxes with one-to-four-word labels, so the room gets it at a glance. The speaker notes hold two to five plain sentences with the precise technical names, so the presenter can explain it without notes of their own.</aside>
+</section>
+
+<section class="slide">
+  <h2 class="title">🔍 Step 1: find the change</h2>
+  <div class="lanes">
+    <div class="flow" style="gap:8px">
+      <div class="box"><p class="e">🌿</p><p class="l">Your branch</p></div><span class="arrow"></span>
+      <div class="box"><p class="e">🔀</p><p class="l">Merge base</p><p class="m">git merge-base</p></div><span class="arrow"></span>
+      <div class="box"><p class="e">📜</p><p class="l">The diff</p><p class="m">git diff --stat</p></div><span class="arrow"></span>
+      <div class="box good"><p class="e">📝</p><p class="l">PR + ticket</p><p class="m">gh pr view</p></div>
+    </div>
+  </div>
+  <aside>The skill works out which branch you mean and what it's based on, then reads the log, the diff stat and the full diff. If the GitHub CLI is installed, it also reads the PR description. It only reads: it never commits, pushes or changes your branch. With no repo access, it works from a pasted diff instead of guessing.</aside>
+</section>
+
+<section class="slide">
+  <h2 class="title">🧠 Step 2: understand it first</h2>
+  <div class="center">
+    <div class="chips">
+      <p class="chip">😱 Problem</p><p class="chip">💡 Idea</p><p class="chip">⚙️ Mechanisms</p><p class="chip">🧩 Edge cases</p>
+      <p class="chip">🖥️ What users see</p><p class="chip">🧪 Tests</p><p class="chip">🔢 Real numbers</p><p class="chip">🤔 Open questions</p>
+    </div>
+    <div class="flow">
+      <div class="box"><p class="e">📜</p><p class="l">The diff</p></div><span class="arrow"></span>
+      <div class="box"><p class="e">🗒️</p><p class="l">Private outline</p></div><span class="arrow"></span>
+      <div class="box good"><p class="e">🗂️</p><p class="l">8–14 slides</p></div>
+    </div>
+  </div>
+  <aside>Before drawing anything, the skill writes itself a private outline covering these eight questions. The outline becomes a deck of 8 to 14 slides: a cover, the problem, the fix, one slide per mechanism, edge cases, numbers, an optional decision slide, and a closing slide.</aside>
+</section>
+
+<section class="slide">
+  <h2 class="title">🧭 Five diagram shapes</h2>
+  <div class="center">
+    <div class="chips">
+      <p class="chip">➡️ Chain</p><p class="chip">🛤️ Two-lane</p><p class="chip">🔀 Converge</p><p class="chip">🔱 Split</p><p class="chip">🎡 Hub</p>
+    </div>
+    <div class="flow">
+      <div class="box"><p class="e">🟫</p><p class="l">Normal box</p></div>
+      <div class="box hot"><p class="e">🟧</p><p class="l">Hot: the problem</p></div>
+      <div class="box good"><p class="e">🟦</p><p class="l">Good: the happy end</p></div>
+    </div>
+  </div>
+  <aside>Every diagram is one of five shapes. A chain is steps in a row. Two-lane compares two paths, like before and after. Converge joins two inputs, like a race. Split shows a decision or success versus failure. Hub shows a lifecycle. Each diagram gets at most one orange "hot" box and one blue "good" box, so the colors mean something.</aside>
+</section>
+
+<section class="slide">
+  <h2 class="title">🔱 Step 3: pick the output</h2>
+  <div class="diagram" style="--cols:3" data-links="a>b, a>c, a>d">
+    <div class="box" data-id="a" style="grid-column:1;grid-row:1/4"><p class="e">🤔</p><p class="l">What's available?</p></div>
+    <div class="box good" data-id="b" style="grid-column:2/4;grid-row:1"><p class="e">🃏</p><p class="l">Slides artifact</p><p class="m">claude.ai / Cowork</p></div>
+    <div class="box" data-id="c" style="grid-column:2/4;grid-row:2"><p class="e">🌐</p><p class="l">One HTML file</p><p class="m">deck-template.html</p></div>
+    <div class="box" data-id="d" style="grid-column:2/4;grid-row:3"><p class="e">📊</p><p class="l">PowerPoint</p><p class="m">only if asked</p></div>
+  </div>
+  <aside>If the environment offers a Slides artifact type, the skill builds the deck with it. Otherwise it copies assets/deck-template.html, a single self-contained file whose diagrams draw their own arrows from a list of links. PowerPoint or Google Slides only happens when you ask for it.</aside>
+</section>
+
+<section class="slide">
+  <h2 class="title">🛡️ The truth rule</h2>
+  <div class="lanes">
+    <div class="flow" style="gap:8px">
+      <div class="box"><p class="e">🔢</p><p class="l">Numbers from git</p></div><span class="arrow"></span>
+      <div class="box"><p class="e">🏷️</p><p class="l">Labels from the code</p></div><span class="arrow"></span>
+      <div class="box"><p class="e">🤷</p><p class="l">Unsure? Read more</p></div><span class="arrow"></span>
+      <div class="box good"><p class="e">🚫🧚</p><p class="l">Nothing invented</p></div>
+    </div>
+  </div>
+  <aside>The emojis are silly, but the content isn't. Every label, number and status code has to come from the branch. If the skill isn't sure how something works, it reads the code until it is, or leaves it out. That's what makes an emoji deck safe to present to the team.</aside>
+</section>
+
+<section class="slide accent">
+  <h2 class="title">🆚 Slide vs. notes</h2>
+  <div class="versus">
+    <div class="vcard"><p class="e">🖼️</p><p class="v">1–4</p><p class="l">words per box</p></div>
+    <p class="vs">🆚</p>
+    <div class="vcard"><p class="e">🗣️</p><p class="v">2–5</p><p class="l">sentences per note</p></div>
+  </div>
+  <div class="flow">
+    <div class="box"><p class="e">❓</p><p class="l">Open question?</p></div><span class="arrow"></span>
+    <div class="box"><p class="e">🟧</p><p class="l">Orange slide</p></div><span class="arrow"></span>
+    <div class="box"><p class="e">🙋</p><p class="l">Team decides</p></div>
+  </div>
+  <aside>This orange slide is the "needs a decision" style. When the code disagrees with the ticket or a doc, the skill shows the two values side by side, like a 20-second timeout in the code versus 10 minutes in the ticket, and then the risky scenario as a short chain. Here it's showing the skill's own two numbers instead.</aside>
+</section>
+
+<section class="slide">
+  <h2 class="title">🎮 Driving the deck</h2>
+  <div class="center">
+    <div class="chips">
+      <p class="chip">⬅️ ➡️ Move</p><p class="chip">🗣️ N: notes</p><p class="chip">🖥️ F: fullscreen</p>
+      <p class="chip">🖱️ Click left / right</p><p class="chip">🔗 #3 links a slide</p><p class="chip">🖨️ Print → PDF</p>
+    </div>
+  </div>
+  <aside>Arrow keys, Page Up and Down, or clicking the left or right half moves between slides. N shows the speaker notes, F goes fullscreen, and the URL hash, like #3, opens a specific slide. Printing puts one slide per page, so you can save the deck as a PDF.</aside>
+</section>
+
+<section class="slide dark">
+  <p class="hero">🗣️😎🧑‍🏫🙏</p>
+  <h2 class="big-title">Go explain a branch 🌿</h2>
+  <p class="tag">npx skills add ValNielson/talk-emoji-to-me</p>
+  <aside>Install the skill, open a repo, and ask Claude to explain your branch as a deck. It works best on a branch with a clear story: one feature, one fix, or one refactor.</aside>
+</section>
+
+<!-- ===== END SLIDES ===== -->
+</div>
+<div id="notes"></div>
+<div id="counter"></div>
+
+<script>
+(function () {
+  const stage = document.getElementById('stage');
+  const slides = Array.from(stage.querySelectorAll('.slide'));
+  const notes = document.getElementById('notes');
+  const counter = document.getElementById('counter');
+  const SVG = 'http://www.w3.org/2000/svg';
+  let i = 0;
+
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${s})`;
+    stage.style.left = (innerWidth - 1920 * s) / 2 + 'px';
+    stage.style.top = (innerHeight - 1080 * s) / 2 + 'px';
+  }
+
+  function rect(el) {
+    return { l: el.offsetLeft, t: el.offsetTop, r: el.offsetLeft + el.offsetWidth,
+             b: el.offsetTop + el.offsetHeight,
+             cx: el.offsetLeft + el.offsetWidth / 2, cy: el.offsetTop + el.offsetHeight / 2 };
+  }
+
+  function route(a, b) {
+    if (b.l >= a.r - 1) {                      // right
+      const mx = (a.r + b.l) / 2;
+      return Math.abs(a.cy - b.cy) < 2 ? `M${a.r} ${a.cy} H${b.l}`
+        : `M${a.r} ${a.cy} H${mx} V${b.cy} H${b.l}`;
+    }
+    if (b.r <= a.l + 1) {                      // left
+      const mx = (a.l + b.r) / 2;
+      return Math.abs(a.cy - b.cy) < 2 ? `M${a.l} ${a.cy} H${b.r}`
+        : `M${a.l} ${a.cy} H${mx} V${b.cy} H${b.r}`;
+    }
+    if (b.t >= a.b - 1) {                      // down
+      const my = (a.b + b.t) / 2;
+      return Math.abs(a.cx - b.cx) < 2 ? `M${a.cx} ${a.b} V${b.t}`
+        : `M${a.cx} ${a.b} V${my} H${b.cx} V${b.t}`;
+    }
+    const my = (a.t + b.b) / 2;                // up
+    return Math.abs(a.cx - b.cx) < 2 ? `M${a.cx} ${a.t} V${b.b}`
+      : `M${a.cx} ${a.t} V${my} H${b.cx} V${b.b}`;
+  }
+
+  function wire(diagram) {
+    diagram.querySelectorAll(':scope > svg.wires').forEach(s => s.remove());
+    const links = (diagram.dataset.links || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (!links.length) return;
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('class', 'wires');
+    svg.setAttribute('width', diagram.offsetWidth);
+    svg.setAttribute('height', diagram.offsetHeight);
+    const color = getComputedStyle(diagram).color || '#1c2230';
+    const id = 'h' + Math.random().toString(36).slice(2);
+    svg.innerHTML = `<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="18" markerHeight="18"
+      markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${color}"/></marker></defs>`;
+    for (const link of links) {
+      const m = link.match(/^(.+?)\s*(<>|>|-)\s*(.+)$/);
+      if (!m) continue;
+      const a = diagram.querySelector(`[data-id="${m[1]}"]`);
+      const b = diagram.querySelector(`[data-id="${m[3]}"]`);
+      if (!a || !b) { console.warn('diagram link: missing box', link); continue; }
+      const p = document.createElementNS(SVG, 'path');
+      p.setAttribute('d', route(rect(a), rect(b)));
+      p.setAttribute('fill', 'none');
+      p.setAttribute('stroke', color);
+      p.setAttribute('stroke-width', '4');
+      p.setAttribute('stroke-linejoin', 'round');
+      p.setAttribute('stroke-linecap', 'round');
+      if (m[2] !== '-') p.setAttribute('marker-end', `url(#${id})`);
+      if (m[2] === '<>') p.setAttribute('marker-start', `url(#${id})`);
+      svg.appendChild(p);
+    }
+    diagram.prepend(svg);
+  }
+
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    slides[i].querySelectorAll('.diagram').forEach(wire);
+    const aside = slides[i].querySelector(':scope > aside');
+    notes.textContent = aside ? aside.textContent.trim() : '';
+    counter.textContent = `${i + 1} / ${slides.length}`;
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key === 'n' || e.key === 'N') notes.classList.toggle('show');
+    else if (e.key === 'f' || e.key === 'F') {
+      document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    }
+  });
+  addEventListener('click', e => { if (!notes.contains(e.target)) show(e.clientX > innerWidth / 2 ? i + 1 : i - 1); });
+  addEventListener('resize', fit);
+  addEventListener('beforeprint', () => slides.forEach(s => { s.classList.add('active'); s.querySelectorAll('.diagram').forEach(wire); }));
+  addEventListener('afterprint', () => show(i));
+
+  fit();
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+  if (document.fonts) document.fonts.ready.then(() => show(i));
+})();
+</script>
+</body>
+</html>
