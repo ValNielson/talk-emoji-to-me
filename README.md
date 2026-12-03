@@ -4,6 +4,8 @@
 
 **Build understanding with emoji presentations that everyone can understand at a glance**
 
+more about it [here:](https://spin.atomicobject.com/reviewing-large-pull-requests-emoji)
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Agent skill](https://img.shields.io/badge/agent%20skill-branch--explainer--deck-e8833a.svg)](skills/branch-explainer-deck/SKILL.md)
 [![Works with Claude](https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20claude.ai-1c2230.svg)](#-install)
